@@ -10,7 +10,9 @@ static class Tests
         void Check(bool ok, string what) { if (!ok) throw new Exception("FAIL: " + what); Console.WriteLine("ok: " + what); }
 
         Check(string.Join(" ", new[] { 1, 2, 5, 11, 12, 21, 22 }.Select(n => Program.Plural(n, "a", "b", "c"))) == "a b c c c a b", "plural");
-        Check(Sheet.Count(1) == 1 && Sheet.Count(4) == 1 && Sheet.Count(5) == 2 && Sheet.Count(0) == 0, "sheet count");
+        Check(Sheet.Count(1) == 1 && Sheet.Count(5) == 1 && Sheet.Count(6) == 2 && Sheet.Count(0) == 0, "sheet count");
+        Check(Sheet.Cells.Length == 5 && Sheet.Cells.All(new RectangleF(5, 5, 200, 287).Contains)
+            && Sheet.Cells.All(a => Sheet.Cells.All(b => a == b || RectangleF.Intersect(a, b) is { Width: < 0.01f } or { Height: < 0.01f })), "5 places on the page, none overlap");
 
         var pages = new List<PageRef>();
         foreach (var path in Directory.GetFiles(args[0], "*.pdf").Order())
@@ -21,15 +23,14 @@ static class Tests
             for (int i = 0; i < n; i++)
             {
                 using var image = Pdf.Render(file, i, 150);
-                var size = Sheet.Fit(image);
-                Check(size.Width <= 93.01 && size.Height <= 135.01, $"{Path.GetFileName(path)} p{i + 1} fits: {size.Width:F0}x{size.Height:F0} mm");
+                Check(Sheet.Cells.All(c => c.Contains(Sheet.Place(image, c))), $"{Path.GetFileName(path)} p{i + 1} fits every place");
                 pages.Add(new(file, i));
             }
         }
         File.Delete(args[1]);
         Sheet.SaveDocx(pages, args[1]);
         using var zip = ZipFile.OpenRead(args[1]);
-        Check(zip.Entries.Count(e => e.FullName.EndsWith(".png")) == pages.Count, $"docx has {pages.Count} images");
+        Check(zip.Entries.Count(e => e.FullName.EndsWith(".png")) == pages.Count + 1, $"docx has {pages.Count} receipts and the cut lines");
         TestUpdater(Check);
         return 0;
     }

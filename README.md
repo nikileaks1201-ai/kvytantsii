@@ -1,6 +1,6 @@
 # Квитанції
 
-Програма для Windows 10/11 (x64): друкує PDF-квитанції з Telegram по 4 на аркуш А4.
+Програма для Windows 10/11 (x64): друкує PDF-квитанції з Telegram по 5 на аркуш А4.
 
 [Завантажити останню версію](https://github.com/nikileaks1201-ai/kvytantsii/releases/latest/download/Kvytantsii.exe)
 
