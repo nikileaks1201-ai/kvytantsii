@@ -54,10 +54,14 @@ class Tile : CheckBox
         Pages = Pdf.PageCount(file);
         thumbnail = Pdf.Render(file, 0, 96);
         AutoSize = false;
-        Size = new(LogicalToDeviceUnits(210), LogicalToDeviceUnits(300));
+        Size = new(LogicalToDeviceUnits(210), LogicalToDeviceUnits(344));
         Margin = new(LogicalToDeviceUnits(8));
         Cursor = Cursors.Hand;
         AccessibleName = System.IO.Path.GetFileNameWithoutExtension(path);
+        var view = new Button { Text = "Переглянути", BackColor = SystemColors.Control, AccessibleName = "Переглянути " + AccessibleName, Font = new("Segoe UI", 11) };
+        view.SetBounds(LogicalToDeviceUnits(10), Height - LogicalToDeviceUnits(44), Width - LogicalToDeviceUnits(20), LogicalToDeviceUnits(34));
+        view.Click += (_, _) => { using var preview = new Preview(this); preview.ShowDialog(FindForm()); };
+        Controls.Add(view);
         // Свіжі ненадруковані квитанції вже позначені; довгі документи точно не квитанції.
         Checked = !printed && Pages <= 2 && date > DateTime.Now.AddDays(-7);
     }
@@ -77,7 +81,7 @@ class Tile : CheckBox
         g.InterpolationMode = InterpolationMode.HighQualityBicubic;
         g.Clear(Checked ? Color.FromArgb(223, 243, 228) : Color.White);
 
-        var area = new Rectangle(S(10), S(10), Width - S(20), Height - S(74));
+        var area = new Rectangle(S(10), S(10), Width - S(20), Height - S(112));
         float k = Math.Min(1, Math.Min((float)area.Width / thumbnail.Width, (float)area.Height / thumbnail.Height));
         float w = thumbnail.Width * k, h = thumbnail.Height * k;
         g.DrawImage(thumbnail, area.X + (area.Width - w) / 2, area.Y, w, h);
@@ -85,9 +89,9 @@ class Tile : CheckBox
         const TextFormatFlags Flags = TextFormatFlags.HorizontalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix;
         using var small = new Font(Font.FontFamily, 10);
         TextRenderer.DrawText(g, AccessibleName + (Pages > 1 ? $" ({Pages} стор.)" : ""), small,
-            new Rectangle(S(6), Height - S(58), Width - S(12), S(24)), Color.Black, Flags);
+            new Rectangle(S(6), Height - S(98), Width - S(12), S(24)), Color.Black, Flags);
         TextRenderer.DrawText(g, printed ? "Вже надруковано" : Date.ToString("dd.MM.yyyy HH:mm"), small,
-            new Rectangle(S(6), Height - S(32), Width - S(12), S(24)), printed ? Color.FromArgb(20, 110, 50) : Color.DimGray, Flags);
+            new Rectangle(S(6), Height - S(72), Width - S(12), S(24)), printed ? Color.FromArgb(20, 110, 50) : Color.DimGray, Flags);
 
         using (var border = new Pen(Checked ? Color.FromArgb(30, 140, 70) : Color.Silver, S(Checked ? 4 : 1)))
             g.DrawRectangle(border, S(2), S(2), Width - S(4) - 1, Height - S(4) - 1);
@@ -106,6 +110,35 @@ class Tile : CheckBox
     {
         if (disposing) thumbnail.Dispose();
         base.Dispose(disposing);
+    }
+}
+
+/// Квитанція на все вікно, щоб прочитати її перед друком.
+class Preview : Form
+{
+    public Preview(Tile tile)
+    {
+        int S(int v) => LogicalToDeviceUnits(v);
+        Text = tile.AccessibleName;
+        Font = new("Segoe UI", 13);
+        ShowIcon = ShowInTaskbar = MinimizeBox = false;
+        StartPosition = FormStartPosition.CenterParent;
+        var screen = Screen.FromControl(tile).WorkingArea;
+        ClientSize = new(Math.Min(S(860), screen.Width - S(60)), Math.Min(S(1000), screen.Height - S(80)));
+
+        var close = new Button { Dock = DockStyle.Bottom, Height = S(64), Text = "Закрити", DialogResult = DialogResult.Cancel, Font = new("Segoe UI", 16, FontStyle.Bold) };
+        var pages = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoScroll = true, FlowDirection = FlowDirection.TopDown, WrapContents = false, BackColor = Color.White };
+        int width = ClientSize.Width - S(60);
+        for (int i = 0; i < tile.Pages; i++)
+        {
+            var image = Pdf.Render(tile.File, i, 200);
+            var picture = new PictureBox { Image = image, SizeMode = PictureBoxSizeMode.Zoom, Margin = new(S(20)), Size = new(width, width * image.Height / image.Width) };
+            picture.Disposed += (_, _) => image.Dispose();
+            pages.Controls.Add(picture);
+        }
+        Controls.AddRange([pages, close]);
+        CancelButton = close;
+        ActiveControl = close;
     }
 }
 
