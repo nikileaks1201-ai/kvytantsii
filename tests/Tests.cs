@@ -14,6 +14,26 @@ static class Tests
         Check(Sheet.Cells.Length == 5 && Sheet.Cells.All(new RectangleF(5, 5, 200, 287).Contains)
             && Sheet.Cells.All(a => Sheet.Cells.All(b => a == b || RectangleF.Intersect(a, b) is { Width: < 0.01f } or { Height: < 0.01f })), "5 places on the page, none overlap");
 
+        const int Scale = 4; // пікселів на міліметр
+        using (var blanks = new Bitmap(210 * Scale, 297 * Scale))
+        {
+            using (var g = Graphics.FromImage(blanks))
+            {
+                g.Clear(Color.White);
+                g.ScaleTransform(Scale, Scale);
+                Sheet.DrawBlanks(g);
+            }
+            bool Ink(RectangleF mm)
+            {
+                for (int y = (int)(mm.Y * Scale); y < mm.Bottom * Scale; y++)
+                    for (int x = (int)(mm.X * Scale); x < mm.Right * Scale; x++)
+                        if (blanks.GetPixel(x, y).R < 128) return true;
+                return false;
+            }
+            Check(Sheet.Cells.All(c => Ink(new(c.X, c.Y, c.Width, 20)) && Ink(new(c.X, c.Y + 60, 35, 15))
+                && !Ink(new(c.Right - 2, c.Y, 2, c.Height)) && !Ink(new(c.X, c.Bottom - 2, c.Width, 2))), "a blank form in every place, inside its borders");
+        }
+
         var pages = new List<PageRef>();
         foreach (var path in Directory.GetFiles(args[0], "*.pdf").Order())
         {

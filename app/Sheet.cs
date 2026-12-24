@@ -50,7 +50,44 @@ static class Sheet
         foreach (var cell in Cells.Where(c => c.Y > Margin)) g.DrawLine(pen, cell.X * k, cell.Y * k, cell.Right * k, cell.Y * k);
     }
 
-    public static void Print(IReadOnlyList<PageRef> pages, string printer)
+    /// Послуги на аркуші з чистими бланками, по одній на кожне місце.
+    static readonly string[] Services = ["Газ", "Електроенергія", "Холодна вода", "Гаряча вода", "Опалення"];
+
+    /// Бланки, які заповнюють від руки: надруковано лише послугу й підписи.
+    public static void DrawBlanks(Graphics g)
+    {
+        using var title = new Font("Segoe UI", 9, FontStyle.Bold, GraphicsUnit.World);
+        using var label = new Font("Segoe UI", 5.5f, GraphicsUnit.World);
+        using var line = new Pen(Color.Black, 0.3f);
+        foreach (var (service, cell) in Services.Zip(Cells))
+        {
+            float x = cell.X + Pad, right = cell.Right - Pad;
+            g.DrawString(service, title, Brushes.Black, x, cell.Y + Pad);
+            void Field(string text, float y, float lineStart)
+            {
+                g.DrawString(text, label, Brushes.Black, x, cell.Y + y - 7);
+                g.DrawLine(line, x + lineStart, cell.Y + y, right, cell.Y + y);
+            }
+            Field("Рік", 36, 36);
+            Field("Місяць", 54, 36);
+            Field("Показники", 72, 36);
+        }
+    }
+
+    public static void PrintBlanks(string printer) => Print([DrawBlanks], printer);
+
+    public static void Print(IReadOnlyList<PageRef> pages, string printer) =>
+        Print(pages.Chunk(Cells.Length).Select(sheet => (Action<Graphics>)(g => ForEach(sheet, (image, place) => DrawImage(g, image, place)))), printer);
+
+    /// Крайні точки картинки можуть надрукуватися темною лінією, тому обрізаємо по краю 0,2 мм: там біле поле.
+    static void DrawImage(Graphics g, Bitmap image, RectangleF place)
+    {
+        g.SetClip(RectangleF.Inflate(place, -0.2f, -0.2f));
+        g.DrawImage(image, place);
+        g.ResetClip();
+    }
+
+    static void Print(IEnumerable<Action<Graphics>> drawSheets, string printer)
     {
         using var doc = new PrintDocument { DocumentName = "Квитанції", PrintController = new StandardPrintController() };
         doc.PrinterSettings.PrinterName = printer;
@@ -58,7 +95,7 @@ static class Sheet
             if (size.Kind == PaperKind.A4) { doc.DefaultPageSettings.PaperSize = size; break; }
         doc.DefaultPageSettings.Landscape = false;
 
-        var sheets = new Queue<PageRef[]>(pages.Chunk(Cells.Length));
+        var sheets = new Queue<Action<Graphics>>(drawSheets);
         doc.PrintPage += (_, e) =>
         {
             var g = e.Graphics!;
@@ -67,7 +104,7 @@ static class Sheet
             // Початок координат принтера зсунутий на поле, де він не може друкувати. Аркуш не А4: друкуємо посередині.
             g.TranslateTransform((e.PageBounds.Width / 2f - e.PageSettings.HardMarginX) * 0.254f - PageWidth / 2, (e.PageBounds.Height / 2f - e.PageSettings.HardMarginY) * 0.254f - PageHeight / 2);
             DrawCutLines(g, 1);
-            ForEach(sheets.Dequeue(), (image, place) => g.DrawImage(image, place));
+            sheets.Dequeue()(g);
             e.HasMorePages = sheets.Count > 0;
         };
         doc.Print();
