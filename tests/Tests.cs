@@ -30,8 +30,9 @@ static class Tests
                         if (blanks.GetPixel(x, y).R < 128) return true;
                 return false;
             }
-            Check(Sheet.Cells.All(c => Ink(new(c.X, c.Y, c.Width, 20)) && Ink(new(c.X, c.Y + 60, 35, 15))
-                && !Ink(new(c.Right - 2, c.Y, 2, c.Height)) && !Ink(new(c.X, c.Bottom - 2, c.Width, 2))), "a blank form in every place, inside its borders");
+            Check(Enumerable.Range(0, Sheet.BlankCount).Select(i => 6 + i * Sheet.BlankHeight).All(top =>
+                Ink(new(9, top + 1, 15, Sheet.BlankHeight - 2)) && Ink(new(195, top + 1, 5, Sheet.BlankHeight - 2)))
+                && !Ink(new(0, 0, 5, 297)) && !Ink(new(205, 0, 5, 297)) && !Ink(new(0, 292, 210, 5)), "a full strip for every blank, inside the page");
         }
 
         var pages = new List<PageRef>();
