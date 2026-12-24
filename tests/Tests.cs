@@ -31,8 +31,9 @@ static class Tests
                 return false;
             }
             Check(Enumerable.Range(0, Sheet.BlankCount).Select(i => 6 + i * Sheet.BlankHeight).All(top =>
-                Ink(new(9, top + 1, 15, Sheet.BlankHeight - 2)) && Ink(new(195, top + 1, 5, Sheet.BlankHeight - 2)))
-                && !Ink(new(0, 0, 5, 297)) && !Ink(new(205, 0, 5, 297)) && !Ink(new(0, 292, 210, 5)), "a full strip for every blank, inside the page");
+                new[] { 1, 11.5f }.All(row => Ink(new(9, top + row, 15, 9.5f)) && Ink(new(195, top + row, 5, 9.5f)))
+                && !Ink(new(9, top + 21, 190, 2)))
+                && !Ink(new(0, 0, 5, 297)) && !Ink(new(205, 0, 5, 297)) && !Ink(new(0, 292, 210, 5)), "two full rows in every blank, inside the page");
         }
 
         var pages = new List<PageRef>();

@@ -50,30 +50,30 @@ static class Sheet
         foreach (var cell in Cells.Where(c => c.Y > Margin)) g.DrawLine(pen, cell.X * k, cell.Y * k, cell.Right * k, cell.Y * k);
     }
 
-    public const int BlankCount = 22;
+    public const int BlankCount = 12;
     public const float BlankHeight = (PageHeight - 2 * Margin) / BlankCount;
 
-    /// Підписи бланка і де в мм кожен починається.
-    static readonly (string Label, float X)[] BlankFields = [("Послуга", 0), ("Рік", 60), ("Місяць", 86), ("Показники", 130)];
+    /// Підписи бланка: де в мм починається кожен і де закінчується його лінія. Рядок 0 угорі, 1 внизу.
+    static readonly (string Label, int Row, float X, float End)[] BlankFields =
+        [("Послуга", 0, 0, 85), ("Рік", 0, 89, 122), ("Місяць", 0, 126, 192), ("Показники", 1, 0, 192)];
 
-    /// Аркуш вузьких смужок, які заповнюють від руки. Ріжуться лише впоперек.
+    /// Аркуш бланків, які заповнюють від руки. Ріжуться лише впоперек.
     public static void DrawBlanks(Graphics g)
     {
-        using var font = new Font("Segoe UI", 4, GraphicsUnit.World);
+        using var font = new Font("Segoe UI", 4.5f, GraphicsUnit.World);
         using var line = new Pen(Color.Black, 0.25f);
         using var cut = new Pen(Color.Gray, 0.2f) { DashStyle = DashStyle.Dash };
-        const float Left = Margin + Pad, Right = PageWidth - Margin - Pad, Gap = 3;
+        const float Left = Margin + Pad, RowHeight = 10.5f;
         for (int i = 0; i < BlankCount; i++)
         {
-            float top = Margin + i * BlankHeight, baseline = top + BlankHeight - 3;
+            float top = Margin + i * BlankHeight;
             if (i > 0) g.DrawLine(cut, Margin, top, PageWidth - Margin, top);
-            for (int f = 0; f < BlankFields.Length; f++)
+            foreach (var (label, row, x, end) in BlankFields)
             {
-                var (label, x) = BlankFields[f];
-                float end = f + 1 < BlankFields.Length ? Left + BlankFields[f + 1].X - Gap : Right;
+                float baseline = top + (row + 1) * RowHeight - 1;
                 var size = g.MeasureString(label, font);
                 g.DrawString(label, font, Brushes.Black, Left + x, baseline + 1 - size.Height);
-                g.DrawLine(line, Left + x + size.Width, baseline, end, baseline);
+                g.DrawLine(line, Left + x + size.Width, baseline, Left + end, baseline);
             }
         }
     }
