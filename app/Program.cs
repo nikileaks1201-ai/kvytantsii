@@ -156,6 +156,7 @@ class MainForm : Form
     readonly LinkLabel chooseFolder = new() { AutoSize = true, Text = "Telegram зберігає файли в іншу папку? Вкажіть її тут" };
     readonly Label status = new() { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, AutoEllipsis = true };
     readonly Button print = new() { Dock = DockStyle.Fill, FlatStyle = FlatStyle.Flat, ForeColor = Color.White };
+    readonly Button blank = new() { Dock = DockStyle.Fill, Text = "Надрукувати чисті бланки" };
     readonly ComboBox printers = new() { Dock = DockStyle.Fill, DropDownStyle = ComboBoxStyle.DropDownList, AccessibleName = "Принтер" };
     readonly System.Windows.Forms.Timer timer = new() { Interval = 300 };
 
@@ -194,14 +195,17 @@ class MainForm : Form
         tiles.SetFlowBreak(empty, true);
         tiles.Controls.AddRange([empty, chooseFolder]);
 
-        var side = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 2, Margin = new(0) };
+        var side = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 3, Margin = new(0) };
         side.ColumnStyles.Add(new(SizeType.Percent, 50));
         side.ColumnStyles.Add(new(SizeType.Percent, 50));
-        side.RowStyles.Add(new(SizeType.Percent, 100));
+        side.RowStyles.Add(new(SizeType.Percent, 50));
+        side.RowStyles.Add(new(SizeType.Percent, 50));
         side.RowStyles.Add(new(SizeType.Absolute, S(42)));
         side.Controls.Add(add, 0, 0);
         side.Controls.Add(word, 1, 0);
-        side.Controls.Add(printers, 0, 1);
+        side.Controls.Add(blank, 0, 1);
+        side.SetColumnSpan(blank, 2);
+        side.Controls.Add(printers, 0, 2);
         side.SetColumnSpan(printers, 2);
 
         var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 4, Padding = new(S(12)) };
@@ -210,7 +214,7 @@ class MainForm : Form
         layout.RowStyles.Add(new(SizeType.Absolute, S(56)));
         layout.RowStyles.Add(new(SizeType.Percent, 100));
         layout.RowStyles.Add(new(SizeType.Absolute, S(36)));
-        layout.RowStyles.Add(new(SizeType.Absolute, S(104)));
+        layout.RowStyles.Add(new(SizeType.Absolute, S(144)));
         layout.Controls.Add(hint, 0, 0);
         layout.SetColumnSpan(hint, 2);
         layout.Controls.Add(tiles, 0, 1);
@@ -225,6 +229,7 @@ class MainForm : Form
         UpdateButton();
 
         print.Click += (_, _) => PrintSelected();
+        blank.Click += (_, _) => PrintBlanks();
         word.Click += (_, _) => OpenInWord();
         add.Click += (_, _) => AddFiles();
         printers.DropDown += (_, _) => FillPrinters();
@@ -306,6 +311,7 @@ class MainForm : Form
         var selected = Selected;
         int count = selected.Count, sheets = Sheet.Count(selected.Sum(t => t.Pages));
         empty.Visible = chooseFolder.Visible = !Tiles.Any();
+        blank.Enabled = printers.SelectedItem != null;
         print.Enabled = count > 0 && printers.SelectedItem != null;
         print.BackColor = print.Enabled ? Color.FromArgb(30, 140, 70) : Color.DarkGray;
         print.Text = printers.SelectedItem == null ? "Принтер не знайдено"
@@ -331,6 +337,14 @@ class MainForm : Form
         UpdateButton();
     }
 
+    const string PrintError = "Не вдалося надрукувати. Перевірте, чи принтер увімкнений, і спробуйте ще раз.";
+
+    void PrintBlanks() => Busy(() =>
+    {
+        Sheet.PrintBlanks((string)printers.SelectedItem!);
+        status.Text = "Готово! На принтер надіслано аркуш із чистими бланками.";
+    }, PrintError);
+
     void PrintSelected()
     {
         var selected = Selected;
@@ -346,7 +360,7 @@ class MainForm : Form
             int sheets = Sheet.Count(pages.Count);
             status.Text = $"Готово! На принтер надіслано {sheets} {Program.Plural(sheets, "аркуш", "аркуші", "аркушів")}.";
             File.AppendAllLines(PrintedFile, selected.Select(t => t.Hash));
-        }, "Не вдалося надрукувати. Перевірте, чи принтер увімкнений, і спробуйте ще раз.");
+        }, PrintError);
     }
 
     void OpenInWord()

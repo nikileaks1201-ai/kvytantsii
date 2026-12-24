@@ -14,6 +14,28 @@ static class Tests
         Check(Sheet.Cells.Length == 5 && Sheet.Cells.All(new RectangleF(5, 5, 200, 287).Contains)
             && Sheet.Cells.All(a => Sheet.Cells.All(b => a == b || RectangleF.Intersect(a, b) is { Width: < 0.01f } or { Height: < 0.01f })), "5 places on the page, none overlap");
 
+        const int Scale = 4; // пікселів на міліметр
+        using (var blanks = new Bitmap(210 * Scale, 297 * Scale))
+        {
+            using (var g = Graphics.FromImage(blanks))
+            {
+                g.Clear(Color.White);
+                g.ScaleTransform(Scale, Scale);
+                Sheet.DrawBlanks(g);
+            }
+            bool Ink(RectangleF mm)
+            {
+                for (int y = (int)(mm.Y * Scale); y < mm.Bottom * Scale; y++)
+                    for (int x = (int)(mm.X * Scale); x < mm.Right * Scale; x++)
+                        if (blanks.GetPixel(x, y).R < 128) return true;
+                return false;
+            }
+            Check(Enumerable.Range(0, Sheet.BlankCount).Select(i => 6 + i * Sheet.BlankHeight).All(top =>
+                new[] { 1, 11.5f }.All(row => Ink(new(9, top + row, 15, 9.5f)) && Ink(new(195, top + row, 5, 9.5f)))
+                && !Ink(new(9, top + 21, 190, 2)))
+                && !Ink(new(0, 0, 5, 297)) && !Ink(new(205, 0, 5, 297)) && !Ink(new(0, 292, 210, 5)), "two full rows in every blank, inside the page");
+        }
+
         var pages = new List<PageRef>();
         foreach (var path in Directory.GetFiles(args[0], "*.pdf").Order())
         {
